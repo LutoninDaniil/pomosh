@@ -8,6 +8,10 @@ app.py — Streamlit-дашборд для инференса модели и а
 """
 import json
 import os
+import sys
+
+# Модель ссылается на features.py — гарантируем, что папка с app.py видна при загрузке pickle
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
 import pandas as pd
