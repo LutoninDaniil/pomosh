@@ -299,19 +299,21 @@ elif page == "Прогноз":
 ------------------------------------------------------
 Все места, где нужно вписать твои колонки, название файла или выбрать вариант под задачу, помечены тегом # <-- ЗАМЕНИ: или блоками # [ЕСЛИ РЕГРЕССИЯ / КЛАССИФИКАЦИЯ]. Также я исправил утечку данных (перенёс split наверх), добавил автоматический ColumnTransformer (чтобы инференс в Streamlit не падал на категориях) и добавил SHAP + streamlit_option_menu.
 
-ШПАРГАЛКА НА ДЕМО-ЭКЗАМЕН (WorldSkills: EDA → обучение → инференс)
+# ШПАРГАЛКА НА ДЕМО-ЭКЗАМЕН (WorldSkills: EDA → обучение → инференс)
 
-Распечатай или открой первой. Иди строго сверху вниз по ячейкам.
+> Распечатай или открой первой. Иди строго сверху вниз по ячейкам.
 
-Правило №0
+## Правило №0
 
-1. Сначала смотри данные, потом код. 5 минут на df.info() экономят 30 минут исправлений.
-2. Работающий простой вариант лучше сломанного красивого. Не успеваешь — упрощай, но доводи до конца.
-3. Каждый этап заканчивай видимым результатом (таблица / график / вывод в Markdown).
+1. **Сначала смотри данные, потом код.** 5 минут на `df.info()` экономят 30 минут исправлений.
+2. **Работающий простой вариант лучше сломанного красивого.** Не успеваешь — упрощай, но доводи до конца.
+3. **Каждый этап заканчивай видимым результатом** (таблица / график / вывод в Markdown).
 
-1. Загрузка и первый взгляд (10 мин)
+---
 
-python
+## 1. Загрузка и первый взгляд (10 мин)
+
+```python
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -319,55 +321,63 @@ import seaborn as sns
 
 RANDOM_STATE = 42
 
-# <-- ЗАМЕНИ: путь к файлу и разделитель (sep=';' если в файле точки с запятой, или read_excel / read_parquet)
-df = pd.read_csv('data.csv')       
+# <-- ЗАМЕНИ: путь к файлу и разделитель (sep=';' если точки с запятой, или read_excel / read_parquet)
+df = pd.read_csv('data.csv')
 
-print(df.shape)                    # (строки, колонки)
+print(df.shape)                         # (строки, колонки)
 display(df.head())
-df.info()                          # типы данных и пропуски
-display(df.describe())             # статистики чисел
-display(df.describe(include='object')) # статистики текста
-Используйте код с осторожностью.
+df.info()                               # типы данных и пропуски
+display(df.describe())                  # статистики чисел
+display(df.describe(include='object'))  # статистики текста
+
 Сразу напиши в Markdown: что является объектом, что таргетом, какая задача (классификация или регрессия) и какие колонки-мусор (ID, имена) ты удалишь.
 
-2. EDA — минимум 4 графика (20 мин)
+## 2. EDA — минимум 4 графика
 
-python
 TARGET = 'target'  # <-- ЗАМЕНИ: точное название целевой колонки из df.columns
 
 # (а) Распределение таргета — ОБЯЗАТЕЛЬНО
 # [ЕСЛИ КЛАССИФИКАЦИЯ]:
 print(df[TARGET].value_counts(normalize=True))
-df[TARGET].value_counts().plot(kind='bar', title='Баланс классов'); plt.show()
-# [ЕСЛИ РЕГРЕССИЯ — раскомментируй 2 строки ниже, а 2 выше удали]:
-# sns.histplot(df[TARGET], kde=True); plt.title('Распределение таргета'); plt.show()
+df[TARGET].value_counts().plot(kind='bar', title='Баланс классов')
+plt.show()
+
+# [ЕСЛИ РЕГРЕССИЯ — раскомментируй 3 строки ниже, а 3 выше удали]:
+# sns.histplot(df[TARGET], kde=True)
+# plt.title('Распределение таргета')
+# plt.show()
 
 # (б) Пропуски
 print(df.isna().sum()[lambda s: s > 0])
-import missingno as msno; msno.matrix(df); plt.show()
+import missingno as msno
+msno.matrix(df)
+plt.show()
 
 # (в) Распределения числовых признаков
-df.hist(bins=25, figsize=(14, 10)); plt.show()
+df.hist(bins=25, figsize=(14, 10))
+plt.show()
 
 # (г) Корреляции
 num = df.select_dtypes('number')
 plt.figure(figsize=(10, 7))
-sns.heatmap(num.corr(), annot=True, fmt='.2f', cmap='coolwarm'); plt.show()
+sns.heatmap(num.corr(), annot=True, fmt='.2f', cmap='coolwarm')
+plt.show()
 
 # (д) Выбросы
 COL_OUT = 'признак'  # <-- ЗАМЕНИ: название числовой колонки для проверки выбросов
-sns.boxplot(x=df[COL_OUT]); plt.show()
-Используйте код с осторожностью.
+sns.boxplot(x=df[COL_OUT])
+plt.show()
+
 Напиши в Markdown 1 фразу вывода после каждого графика (например: «Классы сбалансированы 52/48», «Пропуски есть только в столбце X»).
 
-3. Очистка мусора + Split (5 мин)
+## 3. Очистка мусора + Split
 
 Делаем split ДО заполнения пропусков и кодирования, чтобы не было утечки данных (Data Leakage).
-python
+
 from sklearn.model_selection import train_test_split
 
 # <-- ЗАМЕНИ: впиши колонки-идентификаторы (ID, ФИО, даты), которые нужно удалить
-DROP_COLS = ['id']  
+DROP_COLS = ['id']
 df_clean = df.drop(columns=[c for c in DROP_COLS if c in df.columns]).copy()
 
 # Удаляем строки, где пропущен сам таргет (если такие есть)
@@ -381,20 +391,21 @@ y = df_clean[TARGET]
 
 # [ЕСЛИ КЛАССИФИКАЦИЯ] (оставь stratify=y):
 X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, stratify=y, random_state=RANDOM_STATE)
+    X, y, test_size=0.2, stratify=y, random_state=RANDOM_STATE
+)
 
 # [ЕСЛИ РЕГРЕССИЯ] (убери stratify=y):
 # X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=RANDOM_STATE)
-Используйте код с осторожностью.
 
-4. Выбросы и аномалии (10 мин — если требуют в задании)
+## 4. Выбросы и аномалии (10 мин — если требуют в задании)
 
-python
 # (а) Поиск выбросов по IQR на X_train
 COL_OUT = 'признак'  # <-- ЗАМЕНИ: имя числовой колонки
-q1, q3 = X_train[COL_OUT].quantile([.25, .75]); iqr = q3 - q1
-lo, hi = q1 - 1.5*iqr, q3 + 1.5*iqr
-print(f'Границы выбросов: [{lo:.2f}; {hi:.2f}], найдено:', ((X_train[COL_OUT] < lo) | (X_train[COL_OUT] > hi)).sum())
+q1, q3 = X_train[COL_OUT].quantile([.25, .75])
+iqr = q3 - q1
+lo, hi = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+outliers_cnt = ((X_train[COL_OUT] < lo) | (X_train[COL_OUT] > hi)).sum()
+print(f'Границы выбросов: [{lo:.2f}; {hi:.2f}], найдено: {outliers_cnt}')
 
 # (б) Многомерные аномалии через PyOD + визуализация PCA
 from pyod.models.iforest import IForest
@@ -403,14 +414,15 @@ from sklearn.decomposition import PCA
 X_num_tmp = X_train.select_dtypes('number').fillna(X_train.select_dtypes('number').median())
 iso = IForest(contamination=0.05, random_state=RANDOM_STATE).fit(X_num_tmp)
 P = PCA(n_components=2).fit_transform(X_num_tmp)
+
 plt.scatter(P[:, 0], P[:, 1], c=iso.labels_, cmap='coolwarm', alpha=0.7)
-plt.title('Аномалии (красные) в пространстве PCA'); plt.show()
-Используйте код с осторожностью.
+plt.title('Аномалии (красные) в пространстве PCA')
+plt.show()
+
 Напиши в Markdown: «Аномалии проверены; экстремальные значения соответствуют предметной области, поэтому оставлены (или удалены явные сбои)».
 
-5. Baseline — точка отсчёта (5 мин)
+## 5. Baseline — точка отсчёта
 
-python
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.metrics import f1_score, r2_score
 
@@ -421,12 +433,11 @@ print('Baseline F1:', f1_score(y_test, base.predict(X_test)))
 # [ЕСЛИ РЕГРЕССИЯ]:
 # base = DummyRegressor(strategy='mean').fit(X_train, y_train)
 # print('Baseline R2:', r2_score(y_test, base.predict(X_test)))
-Используйте код с осторожностью.
 
-6. Авто-препроцессинг + Обучение 3+ моделей на CV (20 мин)
+## 6. Авто-препроцессинг + Обучение 3+ моделей на CV
 
 Этот блок сам делит колонки на числа и текст, заполняет пропуски, кодирует категории и масштабирует. На инференсе не будет ошибок с колонками.
-python
+
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.impute import KNNImputer, SimpleImputer
@@ -442,9 +453,14 @@ num_cols = X_train.select_dtypes(include=['number']).columns.tolist()
 cat_cols = X_train.select_dtypes(exclude=['number']).columns.tolist()
 
 preprocessor = ColumnTransformer([
-    ('num', Pipeline([('imp', KNNImputer(n_neighbors=5)), ('sc', StandardScaler())]), num_cols),
-    ('cat', Pipeline([('imp', SimpleImputer(strategy='most_frequent')), 
-                      ('ohe', OneHotEncoder(handle_unknown='ignore', sparse_output=False))]), cat_cols)
+    ('num', Pipeline([
+        ('imp', KNNImputer(n_neighbors=5)),
+        ('sc', StandardScaler())
+    ]), num_cols),
+    ('cat', Pipeline([
+        ('imp', SimpleImputer(strategy='most_frequent')),
+        ('ohe', OneHotEncoder(handle_unknown='ignore', sparse_output=False))
+    ]), cat_cols)
 ])
 
 def make_pipe(model):
@@ -470,11 +486,9 @@ models = {
 for name, m in models.items():
     sc = cross_val_score(make_pipe(m), X_train, y_train, cv=5, scoring=SCORING)
     print(f'{name:10s} {SCORING} = {sc.mean():.3f} ± {sc.std():.3f}')
-Используйте код с осторожностью.
 
-7. Optuna — подбор гиперпараметров для лучшей модели (15 мин)
+## 7. Optuna — подбор гиперпараметров для лучшей модели
 
-python
 import optuna
 optuna.logging.set_verbosity(optuna.logging.WARNING)
 
@@ -485,19 +499,21 @@ def objective(trial):
         'max_depth': trial.suggest_int('max_depth', 3, 15),
         'min_samples_split': trial.suggest_int('min_samples_split', 2, 10)
     }
-    model = RandomForestClassifier(**params, random_state=RANDOM_STATE) # <-- ЗАМЕНИ на Regressor при регрессии
+    model = RandomForestClassifier(**params, random_state=RANDOM_STATE)  # <-- ЗАМЕНИ на Regressor при регрессии
     return cross_val_score(make_pipe(model), X_train, y_train, cv=5, scoring=SCORING).mean()
 
 study = optuna.create_study(direction='maximize')
 study.optimize(objective, n_trials=20)
-print('Лучшие параметры:', study.best_params, 'Лучший скор:', study.best_value)
-Используйте код с осторожностью.
+print('Лучшие параметры:', study.best_params)
+print('Лучший скор:', study.best_value)
 
-8. Финал на Test + Матрица ошибок + SHAP (10 мин)
+## 8. Финал на Test + Матрица ошибок + SHAP
 
-python
 import shap
-from sklearn.metrics import confusion_matrix, classification_report, roc_auc_score, mean_absolute_error, root_mean_squared_error, r2_score
+from sklearn.metrics import (
+    confusion_matrix, classification_report, roc_auc_score,
+    mean_absolute_error, root_mean_squared_error, r2_score
+)
 
 # <-- ЗАМЕНИ: подставь ту же модель, что тюнил в Optuna
 best_model = RandomForestClassifier(**study.best_params, random_state=RANDOM_STATE)
@@ -506,7 +522,8 @@ pred = pipe.predict(X_test)
 
 # [ЕСЛИ КЛАССИФИКАЦИЯ]:
 print(classification_report(y_test, pred))
-sns.heatmap(confusion_matrix(y_test, pred), annot=True, fmt='d', cmap='Blues'); plt.show()
+sns.heatmap(confusion_matrix(y_test, pred), annot=True, fmt='d', cmap='Blues')
+plt.show()
 print('Train F1:', f1_score(y_train, pipe.predict(X_train)), '| Test F1:', f1_score(y_test, pred))
 
 # [ЕСЛИ РЕГРЕССИЯ]:
@@ -519,18 +536,17 @@ feature_names = pipe.named_steps['prep'].get_feature_names_out()
 explainer = shap.TreeExplainer(pipe.named_steps['model'])
 shap_values = explainer(X_test_proc)
 shap.summary_plot(shap_values, X_test_proc, feature_names=feature_names)
-Используйте код с осторожностью.
 
-9. Сохранение модели + Streamlit дашборд (20 мин)
+## 9. Сохранение модели + Streamlit дашборд
 
-В конце ноутбука (сохраняем конвейер и список колонок):
-python
+В конце ноутбука (сохраняем конвейер):
+
 import joblib
 joblib.dump(pipe, 'best_pipeline.joblib')
 print('Модель сохранена!')
-Используйте код с осторожностью.
+
 В отдельном файле app.py (запуск в терминале: streamlit run app.py):
-python
+
 import streamlit as st
 import pandas as pd
 import joblib
@@ -557,6 +573,9 @@ elif page == "Прогноз":
         res = new_df.assign(Prediction=preds)
         st.success("Прогноз выполнен!")
         st.dataframe(res)
-        st.download_button("Скачать результат (CSV)", res.to_csv(index=False).encode('utf-8'), "predictions.csv")
-Используйте код с осторожностью.
+        st.download_button(
+            "Скачать результат (CSV)",
+            res.to_csv(index=False).encode('utf-8'),
+            "predictions.csv"
+        )
 
